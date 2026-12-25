@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cebong Watermark</string>
+    <string name="subtitle_amoled">Watermark Pola Berulang</string>
+    <string name="btn_pick_photo">Pilih Foto</string>
+    <string name="btn_change_photo">Ganti Foto</string>
+    <string name="btn_export">Simpan Foto</string>
+    <string name="label_watermark_text">Teks Watermark</string>
+    <string name="hint_watermark_text">Contoh: MILIK PRIBADI • 2026</string>
+    <string name="label_opacity">Transparansi</string>
+    <string name="label_angle">Kemiringan</string>
+    <string name="label_rows">Jumlah Baris</string>
+    <string name="label_font_scale">Ukuran Teks</string>
+    <string name="label_color">Warna Watermark</string>
+    <string name="btn_pick_color">Ubah Warna</string>
+    <string name="label_export_resolution">Resolusi Export</string>
+    <string name="label_export_format">Format</string>
+    <string name="preview_placeholder">Ketuk "Pilih Foto" untuk mulai memberi watermark</string>
+    <string name="export_success">Tersimpan di Pictures/CebongWatermark/%1$s</string>
+    <string name="export_error">Gagal menyimpan foto: %1$s</string>
+    <string name="pick_photo_first">Pilih foto terlebih dahulu</string>
+    <string name="empty_text_warning">Masukkan teks watermark terlebih dahulu</string>
+    <string name="dialog_color_title">Pilih Warna Watermark</string>
+    <string name="label_hex">Kode Hex</string>
+    <string name="label_hue">Hue</string>
+    <string name="label_saturation">Saturasi</string>
+    <string name="label_value">Kecerahan</string>
+    <string name="action_apply">Terapkan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="quick_swatches">Swatch Cepat</string>
+</resources>

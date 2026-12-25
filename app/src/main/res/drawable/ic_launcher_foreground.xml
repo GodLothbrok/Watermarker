@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle circular badge ring (Pantone Serenity low alpha) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.28"
+        android:strokeColor="#B8D4E8" />
+
+    <!-- Tadpole head + flowing tail tapering into a rubber-stamp handle -->
+    <path
+        android:fillColor="#B8D4E8"
+        android:pathData="
+            M41,30
+            C49.5,30 55,36 53.5,43.5
+            C52.5,48.5 49,51.5 52,55.5
+            C55,59.5 60.5,58.5 63.5,61
+            C65,62.2 66,64.2 66,66.2
+            L61,66.2
+            C60.5,64.8 59.5,63.8 57.5,63.2
+            C52.5,61.6 46.8,59 44.5,53.5
+            C43.2,50.5 41.2,49.8 38.2,49.2
+            C32,48 28.5,43.2 29.8,37.8
+            C31,32.8 35.8,30 41,30 Z" />
+
+    <!-- Tadpole eye cutout (AMOLED black) -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M38.2,37.6 m-2.1,0 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0" />
+
+    <!-- Soft eye glint -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.7"
+        android:pathData="M37.6,36.8 m-0.65,0 a0.65,0.65 0 1,0 1.3,0 a0.65,0.65 0 1,0 -1.3,0" />
+
+    <!-- Stamp silhouette shoulder / block attached to tail tip -->
+    <path
+        android:fillColor="#B8D4E8"
+        android:pathData="
+            M53.5,66.2
+            L73.5,66.2
+            C75.2,66.2 76.5,67.5 76.5,69.2
+            L76.5,72.2
+            L50.5,72.2
+            L50.5,69.2
+            C50.5,67.5 51.8,66.2 53.5,66.2 Z" />
+
+    <!-- Stamp rubber pad & ink imprint silhouette (Pantone Peach Fuzz) -->
+    <path
+        android:fillColor="#F2C6B4"
+        android:pathData="M51.5,73.5 L75.5,73.5 L75.5,76.0 L51.5,76.0 Z" />
+
+    <!-- Faint repeating watermark ink dashes below the stamp -->
+    <path
+        android:fillColor="#F2C6B4"
+        android:fillAlpha="0.55"
+        android:pathData="M48,79.2 L62,79.2 L62,81.0 L48,81.0 Z" />
+    <path
+        android:fillColor="#B8D4E8"
+        android:fillAlpha="0.45"
+        android:pathData="M65,79.2 L78,79.2 L78,81.0 L65,81.0 Z" />
+</vector>
