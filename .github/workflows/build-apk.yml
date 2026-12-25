@@ -1,0 +1,93 @@
+name: Build Cebong Watermark APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Tipe build APK"
+        required: true
+        default: "debug"
+        type: choice
+        options:
+          - debug
+          - release
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "version.properties"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;34.0.0 platforms;android-34"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Auto-increment version
+        id: version
+        run: |
+          MAJOR=$(grep '^VERSION_MAJOR=' version.properties | cut -d'=' -f2)
+          MINOR=$(grep '^VERSION_MINOR=' version.properties | cut -d'=' -f2)
+          PATCH=$(grep '^VERSION_PATCH=' version.properties | cut -d'=' -f2)
+          CODE=$(grep '^VERSION_CODE=' version.properties | cut -d'=' -f2)
+
+          NEW_PATCH=$((PATCH + 1))
+          NEW_CODE=$((CODE + 1))
+          NEW_NAME="${MAJOR}.${MINOR}.${NEW_PATCH}"
+
+          printf "VERSION_MAJOR=%s\nVERSION_MINOR=%s\nVERSION_PATCH=%s\nVERSION_CODE=%s\n" "$MAJOR" "$MINOR" "$NEW_PATCH" "$NEW_CODE" > version.properties
+
+          echo "APP_VERSION_CODE=${NEW_CODE}" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=${NEW_NAME}" >> "$GITHUB_ENV"
+          echo "version_name=${NEW_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${NEW_CODE}" >> "$GITHUB_OUTPUT"
+          echo "Building Cebong Watermark v${NEW_NAME} (code ${NEW_CODE})"
+
+      - name: Build APK
+        run: |
+          BUILD_TYPE="${{ github.event.inputs.build_type || 'debug' }}"
+          if [ "$BUILD_TYPE" = "release" ]; then
+            gradle assembleRelease --no-daemon
+          else
+            gradle assembleDebug --no-daemon
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CebongWatermark-v${{ steps.version.outputs.version_name }}-${{ github.event.inputs.build_type || 'debug' }}
+          path: app/build/outputs/apk/**/*.apk
+          retention-days: 30
+
+      - name: Commit bumped version
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.properties
+          git commit -m "chore: bump version to v${{ steps.version.outputs.version_name }} (code ${{ steps.version.outputs.version_code }}) [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}
