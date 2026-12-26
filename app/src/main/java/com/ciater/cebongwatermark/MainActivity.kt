@@ -1,8 +1,10 @@
 package com.ciater.cebongwatermark
 
-import android.graphics.Color
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -12,6 +14,7 @@ import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.ciater.cebongwatermark.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
@@ -27,8 +30,39 @@ class MainActivity : AppCompatActivity() {
     private var selectedResolution = ExportResolution.ORIGINAL
     private var selectedFormat = ExportFormat.JPEG
 
+    private val requiredReadPermission: String
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchPhotoPicker()
+        } else {
+            Toast.makeText(
+                this,
+                "Izin akses foto ditolak. Tetap membuka pemilih foto sistem…",
+                Toast.LENGTH_SHORT
+            ).show()
+            launchPhotoPicker()
+        }
+    }
+
     private val photoPickerLauncher = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            selectedPhotoUri = uri
+            loadPreview(uri)
+        }
+    }
+
+    private val legacyPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             selectedPhotoUri = uri
@@ -75,9 +109,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.btnPickPhoto.setOnClickListener {
-            photoPickerLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
+            val hasPermission = ContextCompat.checkSelfPermission(
+                this,
+                requiredReadPermission
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (hasPermission) {
+                launchPhotoPicker()
+            } else {
+                permissionLauncher.launch(requiredReadPermission)
+            }
         }
 
         binding.etWatermarkText.addTextChangedListener(object : TextWatcher {
@@ -130,6 +171,20 @@ class MainActivity : AppCompatActivity() {
         binding.btnExport.setOnClickListener { exportPhoto() }
     }
 
+    private fun launchPhotoPicker() {
+        try {
+            if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(this)) {
+                photoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            } else {
+                legacyPickerLauncher.launch("image/*")
+            }
+        } catch (_: Exception) {
+            legacyPickerLauncher.launch("image/*")
+        }
+    }
+
     private fun updateColorSwatchUI(color: Int) {
         val bg = binding.viewColorSwatch.background as? GradientDrawable
         bg?.setColor(color)
@@ -138,15 +193,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadPreview(uri: Uri) {
         lifecycleScope.launch {
-            val previewBmp = withContext(Dispatchers.IO) {
-                ExportHelper.decodeSampledBitmap(this@MainActivity, uri, maxSidePx = 1280)
-            }
-            if (previewBmp != null) {
-                binding.previewView.setImage(previewBmp)
-                binding.tvPreviewHint.visibility = View.GONE
-                binding.btnPickPhoto.setText(R.string.btn_change_photo)
-            } else {
-                Toast.makeText(this@MainActivity, "Gagal membaca foto", Toast.LENGTH_SHORT).show()
+            try {
+                val previewBmp = withContext(Dispatchers.IO) {
+                    ExportHelper.decodeSampledBitmap(this@MainActivity, uri, maxSidePx = 1280)
+                }
+                if (previewBmp != null) {
+                    binding.previewView.setImage(previewBmp)
+                    binding.tvPreviewHint.visibility = View.GONE
+                    binding.btnPickPhoto.setText(R.string.btn_change_photo)
+                } else {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Gagal membaca foto (format tidak didukung / file kosong)",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@MainActivity,
+                    "Gagal membaca foto: ${e.javaClass.simpleName}: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
