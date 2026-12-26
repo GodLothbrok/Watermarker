@@ -4,61 +4,102 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
+import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 object ExportHelper {
 
     fun decodeSampledBitmap(context: Context, uri: Uri, maxSidePx: Int): Bitmap? {
-        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, boundsOpts)
-        } ?: return null
-
-        val origW = boundsOpts.outWidth
-        val origH = boundsOpts.outHeight
-        if (origW <= 0 || origH <= 0) return null
-
-        var sampleSize = 1
-        if (maxSidePx > 0) {
-            val longest = max(origW, origH)
-            while (longest / (sampleSize * 2) >= maxSidePx) {
-                sampleSize *= 2
+        // Android 9+ (API 28+): gunakan ImageDecoder agar mendukung HEIC/HEIF/WebP
+        // dan orientasi EXIF secara otomatis dalam satu kali baca URI.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                val source = ImageDecoder.createSource(context.contentResolver, uri)
+                return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.isMutableRequired = true
+                    if (maxSidePx > 0) {
+                        val w = info.size.width
+                        val h = info.size.height
+                        val longest = max(w, h)
+                        if (longest > maxSidePx) {
+                            val ratio = maxSidePx.toFloat() / longest.toFloat()
+                            decoder.setTargetSize(
+                                max(1, (w * ratio).roundToInt()),
+                                max(1, (h * ratio).roundToInt())
+                            )
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Fallback ke BitmapFactory lewat file cache sementara
             }
         }
 
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, decodeOpts)
-        } ?: return null
+        // Salin URI ke file cache sementara agar tidak gagal saat stream dibaca lebih dari sekali
+        val tempFile = File(context.cacheDir, "pm_temp_${System.currentTimeMillis()}.tmp")
+        try {
+            val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                tempFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+                true
+            } ?: false
 
-        val rotated = applyExifOrientation(context, uri, decoded)
-        if (rotated !== decoded) {
-            decoded.recycle()
+            if (!copied || !tempFile.exists() || tempFile.length() == 0L) {
+                return null
+            }
+
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(tempFile.absolutePath, boundsOpts)
+
+            val origW = boundsOpts.outWidth
+            val origH = boundsOpts.outHeight
+            if (origW <= 0 || origH <= 0) return null
+
+            var sampleSize = 1
+            if (maxSidePx > 0) {
+                val longest = max(origW, origH)
+                while (longest / (sampleSize * 2) >= maxSidePx) {
+                    sampleSize *= 2
+                }
+            }
+
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val decoded = BitmapFactory.decodeFile(tempFile.absolutePath, decodeOpts) ?: return null
+            val rotated = applyExifOrientation(tempFile.absolutePath, decoded)
+            if (rotated !== decoded) {
+                decoded.recycle()
+            }
+            return rotated
+        } finally {
+            if (tempFile.exists()) {
+                tempFile.delete()
+            }
         }
-        return rotated
     }
 
-    private fun applyExifOrientation(context: Context, uri: Uri, bitmap: Bitmap): Bitmap {
+    private fun applyExifOrientation(filePath: String, bitmap: Bitmap): Bitmap {
         val orientation = try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                ExifInterface(stream).getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL
-                )
-            } ?: ExifInterface.ORIENTATION_NORMAL
+            ExifInterface(filePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
         } catch (_: Exception) {
             ExifInterface.ORIENTATION_NORMAL
         }
@@ -88,7 +129,7 @@ object ExportHelper {
             put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
             put(MediaStore.Images.Media.MIME_TYPE, format.mimeType)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/PolaMark")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/CebongWatermark")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
         }
