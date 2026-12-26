@@ -5,41 +5,44 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val versionPropsFile = rootProject.file("version.properties")
-val versionProps = Properties()
-if (versionPropsFile.exists()) {
-    versionPropsFile.inputStream().use { versionProps.load(it) }
+fun resolveAppVersion(): Pair<Int, String> {
+    val envVersionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull()
+    val envVersionName = System.getenv("APP_VERSION_NAME")
+    if (envVersionCode != null && !envVersionName.isNullOrBlank()) {
+        return Pair(envVersionCode, envVersionName)
+    }
+
+    val versionPropsFile = rootProject.file("version.properties")
+    val versionProps = Properties()
+    if (versionPropsFile.exists()) {
+        versionPropsFile.inputStream().use { versionProps.load(it) }
+    }
+
+    val major = versionProps.getProperty("VERSION_MAJOR", "1").toInt()
+    val minor = versionProps.getProperty("VERSION_MINOR", "0").toInt()
+    var patch = versionProps.getProperty("VERSION_PATCH", "0").toInt()
+    var code = versionProps.getProperty("VERSION_CODE", "1").toInt()
+
+    val isCi = System.getenv("CI") == "true"
+    val skipBump = project.hasProperty("skipVersionBump") && project.property("skipVersionBump") == "true"
+    val requestedTasks = gradle.startParameter.taskNames.joinToString(" ").lowercase()
+    val isBuildTask = listOf("assemble", "bundle", "install").any { requestedTasks.contains(it) }
+
+    if (isBuildTask && !isCi && !skipBump) {
+        patch += 1
+        code += 1
+        versionProps.setProperty("VERSION_MAJOR", major.toString())
+        versionProps.setProperty("VERSION_MINOR", minor.toString())
+        versionProps.setProperty("VERSION_PATCH", patch.toString())
+        versionProps.setProperty("VERSION_CODE", code.toString())
+        versionPropsFile.outputStream().use { versionProps.store(it, "Auto-incremented on every build") }
+        println("Cebong Watermark version bumped -> $major.$minor.$patch (code $code)")
+    }
+
+    return Pair(code, "$major.$minor.$patch")
 }
 
-var major = versionProps.getProperty("VERSION_MAJOR", "1").toInt()
-var minor = versionProps.getProperty("VERSION_MINOR", "0").toInt()
-var patch = versionProps.getProperty("VERSION_PATCH", "0").toInt()
-var code = versionProps.getProperty("VERSION_CODE", "1").toInt()
-
-val envVersionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull()
-val envVersionName = System.getenv("APP_VERSION_NAME")
-
-val isCi = System.getenv("CI") == "true"
-val skipBump = project.hasProperty("skipVersionBump") && project.property("skipVersionBump") == "true"
-val requestedTasks = gradle.startParameter.taskNames.joinToString(" ").lowercase()
-val isBuildTask = listOf("assemble", "bundle", "install").any { requestedTasks.contains(it) }
-
-val (resolvedVersionCode, resolvedVersionName) =
-    if (envVersionCode != null && !envVersionName.isNullOrBlank()) {
-        envVersionCode to envVersionName
-    } else {
-        if (isBuildTask && !isCi && !skipBump) {
-            patch += 1
-            code += 1
-            versionProps.setProperty("VERSION_MAJOR", major.toString())
-            versionProps.setProperty("VERSION_MINOR", minor.toString())
-            versionProps.setProperty("VERSION_PATCH", patch.toString())
-            versionProps.setProperty("VERSION_CODE", code.toString())
-            versionPropsFile.outputStream().use { versionProps.store(it, "Auto-incremented on every build") }
-            println("Cebong Watermark version bumped -> $major.$minor.$patch (code $code)")
-        }
-        code to "$major.$minor.$patch"
-    }
+val appVersion = resolveAppVersion()
 
 android {
     namespace = "com.ciater.cebongwatermark"
@@ -49,8 +52,8 @@ android {
         applicationId = "com.ciater.cebongwatermark"
         minSdk = 26
         targetSdk = 34
-        versionCode = resolvedVersionCode
-        versionName = resolvedVersionName
+        versionCode = appVersion.first
+        versionName = appVersion.second
     }
 
     buildTypes {
